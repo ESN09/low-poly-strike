@@ -16,6 +16,7 @@ const os = require('os');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const PORT = Number(process.env.PORT) || 8910;
 const ICE = process.env.ICE !== undefined ? JSON.parse(process.env.ICE || '[]') : [{ urls: ['stun:stun.l.google.com:19302'] }];
@@ -290,12 +291,45 @@ const fichiers = new Map();
 try {
   for (const n of fs.readdirSync(path.join(__dirname, 'public'))) {
     const type = TYPES[path.extname(n)];
-    if (type) fichiers.set(n === 'index.html' ? '/' : '/' + n, { type, d: fs.readFileSync(path.join(__dirname, 'public', n)) });
+    if (type) fichiers.set(n === 'index.html' ? '/' : n === 'jouer.html' ? '/jouer' : '/' + n, { type, d: fs.readFileSync(path.join(__dirname, 'public', n)) });
   }
 } catch { /* sans dossier public, la page simple suffit */ }
 
+// Version navigateur (dossier public/jeu) : fichiers déjà compressés, en morceaux, lus sur le disque à la demande.
+const JEU = path.join(__dirname, 'public', 'jeu');
+let jeu = {};
+try { jeu = JSON.parse(fs.readFileSync(path.join(JEU, 'liste.json'), 'utf8')); } catch { /* version navigateur absente */ }
+const TYPES_JEU = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.pck': 'application/octet-stream' };
+// Exigés par les navigateurs pour que le jeu puisse utiliser plusieurs cœurs
+const ISOLE = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'same-origin' };
+
+function servirJeu(req, res, nom) {
+  const f = Object.hasOwn(jeu, nom) ? jeu[nom] : null;
+  if (!f) { res.writeHead(404); return res.end(); }
+  const marque = `"${f.marque}"`;
+  const e = { ...ISOLE, 'content-type': TYPES_JEU[path.extname(nom)] || 'application/octet-stream', 'x-content-type-options': 'nosniff', etag: marque, 'cache-control': 'public, no-cache, no-transform', vary: 'accept-encoding' };
+  if (String(req.headers['if-none-match'] || '').includes(f.marque)) { res.writeHead(304, e); return res.end(); }
+  const br = /\bbr\b/.test(req.headers['accept-encoding'] || '');
+  if (br) { e['content-encoding'] = 'br'; e['content-length'] = f.taille; } else e['content-length'] = f.brut;
+  res.writeHead(200, e);
+  if (req.method === 'HEAD') return res.end();
+  let sortie = res;
+  if (!br) { sortie = zlib.createBrotliDecompress(); sortie.on('error', () => res.destroy()); sortie.pipe(res); }
+  let flux = null;
+  res.on('close', () => { if (flux) flux.destroy(); if (sortie !== res) sortie.destroy(); });
+  const suite = (i) => {
+    if (res.destroyed) return;
+    if (i >= f.morceaux) return sortie.end();
+    flux = fs.createReadStream(path.join(JEU, `${nom}.br${i}`));
+    flux.on('error', () => res.destroy());
+    flux.on('end', () => suite(i + 1));
+    flux.pipe(sortie, { end: false });
+  };
+  suite(0);
+}
+
 const page = (titre, corps) => `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${titre}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f17;color:#e9edf3;font:18px/1.6 system-ui,sans-serif}main{max-width:34rem;padding:2rem;text-align:center}h1{font-size:1.5rem;color:#edc26b}b.code{display:block;font-size:3.4rem;letter-spacing:.2em;margin:.4em 0;user-select:all}p{color:#b9c2cf}</style><main>${corps}</main></html>`;
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f17;color:#e9edf3;font:18px/1.6 system-ui,sans-serif}main{max-width:34rem;padding:2rem;text-align:center}h1{font-size:1.5rem;color:#edc26b}b.code{display:block;font-size:3.4rem;letter-spacing:.2em;margin:.4em 0;user-select:all}p{color:#b9c2cf}p.p{font-size:.9rem}a.b{display:inline-block;padding:.6em 1.3em;border-radius:8px;background:#edc26b;color:#191204;font-size:1.25rem;font-weight:600;text-decoration:none}</style><main>${corps}</main></html>`;
 
 const serveur = http.createServer((req, res) => {
   const rep = (n, type, t) => { res.writeHead(n, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff' }); res.end(t); };
@@ -304,8 +338,10 @@ const serveur = http.createServer((req, res) => {
   if (u === '/etat') return rep(200, 'application/json', JSON.stringify({ salles: salles.size, joueurs: clients.size }));
   if (r) {
     const code = r[1].toUpperCase();
-    return rep(200, 'text/html', page('Invitation', `<h1>On t'attend dans la partie</h1><b class="code">${code}</b><p>Ouvre le jeu, choisis « EN LIGNE », puis colle ce lien ou tape ce code.</p><p>Tu n'as pas le jeu ? <a style="color:#edc26b" href="/telecharger">Télécharge-le pour Windows</a>.</p>${salles.has(code) ? '' : "<p>Cette salle n'est plus ouverte.</p>"}`));
+    const jouer = Object.keys(jeu).length ? `<p><a class="b" href="/jouer?code=${code}">Rejoindre la partie</a></p>` : '';
+    return rep(200, 'text/html', page('Invitation', `<h1>On t'attend dans la partie</h1><b class="code">${code}</b>${salles.has(code) ? jouer + "<p>Le jeu s'ouvre dans ton navigateur, sur un ordinateur.</p>" : `<p>Cette salle n'est plus ouverte.</p>${jouer ? '<p><a class="b" href="/jouer">Jouer quand même</a></p>' : ''}`}<p class="p">Avec la version Windows : choisis « EN LIGNE », puis colle ce lien ou tape ce code.</p>`));
   }
+  if (u.startsWith('/jeu/')) return servirJeu(req, res, u.slice(5));
   if (u === '/telecharger') {
     if (!TELECHARGEMENT) return rep(404, 'text/plain', 'Téléchargement bientôt disponible');
     res.writeHead(302, { location: TELECHARGEMENT });
@@ -313,7 +349,7 @@ const serveur = http.createServer((req, res) => {
   }
   const fi = fichiers.get(u);
   if (fi) {
-    res.writeHead(200, { 'content-type': fi.type, 'content-length': fi.d.length, 'cache-control': u === '/' ? 'no-cache' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
+    res.writeHead(200, { ...(u === '/jouer' ? ISOLE : {}), 'content-type': fi.type, 'content-length': fi.d.length, 'cache-control': u === '/' || u === '/jouer' ? 'no-cache' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
     return res.end(req.method === 'HEAD' ? undefined : fi.d);
   }
   if (u === '/') return rep(200, 'text/html', page('Serveur de salles', "<h1>Bismillah c'est les ténèbres</h1><p>Le serveur de salles fonctionne.</p>"));

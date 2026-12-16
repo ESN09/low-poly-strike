@@ -1,0 +1,68 @@
+{
+ "jeu.audio.position.worklet.js": {
+  "morceaux": 1,
+  "taille": 906,
+  "brut": 2973,
+  "marque": "006bd6de7d9b8a8c"
+ },
+ "jeu.audio.worklet.js": {
+  "morceaux": 1,
+  "taille": 1874,
+  "brut": 7298,
+  "marque": "fa4ddbcecba3dbae"
+ },
+ "jeu.icon.png": {
+  "morceaux": 1,
+  "taille": 25291,
+  "brut": 25308,
+  "marque": "2a9f8b9f25ddcee7"
+ },
+ "jeu.js": {
+  "morceaux": 1,
+  "taille": 273251,
+  "brut": 2958897,
+  "marque": "7a9bdd3f84e76547"
+ },
+ "jeu.pck": {
+  "morceaux": 3,
+  "taille": 43574935,
+  "brut": 94151728,
+  "marque": "25319a27c0a2774c"
+ },
+ "jeu.side.wasm": {
+  "morceaux": 1,
+  "taille": 7395548,
+  "brut": 43275872,
+  "marque": "e590689a75a82523"
+ },
+ "jeu.wasm": {
+  "morceaux": 1,
+  "taille": 499035,
+  "brut": 1601069,
+  "marque": "84b6688bc31d27a3"
+ },
+ "libeffekseer.threads.wasm": {
+  "morceaux": 1,
+  "taille": 350767,
+  "brut": 2037523,
+  "marque": "a24c1424714b25da"
+ },
+ "libterrain.web.release.wasm32.threads.wasm": {
+  "morceaux": 1,
+  "taille": 285835,
+  "brut": 2182592,
+  "marque": "073f5128131d10c0"
+ },
+ "gl.js": {
+  "morceaux": 1,
+  "taille": 4394,
+  "brut": 13501,
+  "marque": "f2d7a5e601a2ef0d"
+ },
+ "shaders.json": {
+  "morceaux": 1,
+  "taille": 99625,
+  "brut": 24478168,
+  "marque": "8114259041e96564"
+ }
+}

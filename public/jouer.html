@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<base href="/jeu/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bismillah c'est les ténèbres</title>
+<link rel="icon" type="image/png" href="/jeu/jeu.icon.png">
+<style>
+:root { --nuit: #0d121c; --texte: #e8edf4; --doux: #aab6c6; --or: #edc26b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--nuit); overflow: hidden; color: var(--texte); font: 17px/1.5 system-ui, "Segoe UI", sans-serif; }
+#canvas { display: block; outline: none; }
+#attente { position: fixed; inset: 0; display: flex; align-items: flex-end; background: var(--nuit); transition: opacity .5s; }
+#attente img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 30%; }
+#attente::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgba(13,18,28,.97) 12%, rgba(13,18,28,.72) 50%, rgba(13,18,28,.2)); }
+#attente.fini { opacity: 0; pointer-events: none; }
+.bloc { position: relative; z-index: 2; width: min(900px, 100% - 40px); margin: 0 auto; padding-bottom: 6vh; }
+h1 { font-family: Bahnschrift, "DIN Condensed", "Arial Narrow", system-ui, sans-serif; font-stretch: 75%; font-weight: 600; color: var(--or); font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.1; margin: 0 0 .5em; }
+.rail { height: 8px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; }
+#barre { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--or); transition: transform .4s; }
+.ligne { display: flex; justify-content: space-between; gap: 1em; margin: .6em 0 1.4em; }
+#quoi { margin: 0; } #part { font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5em 1.6em; margin: 0; color: var(--doux); font-size: .95rem; }
+dl div { display: flex; justify-content: space-between; gap: 1em; border-top: 1px solid rgba(255,255,255,.14); padding-top: .4em; }
+dt { margin: 0; } dd { margin: 0; color: var(--texte); font-weight: 600; }
+a { color: var(--or); }
+a:focus-visible { outline: 3px solid #9fd4ff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { #barre, #attente { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Ton navigateur ne peut pas afficher le jeu.</canvas>
+<div id="attente">
+  <img src="/place.jpg" alt="">
+  <div class="bloc">
+    <h1>Bismillah c'est les ténèbres</h1>
+    <div class="rail" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" id="rail"><div id="barre"></div></div>
+    <div class="ligne"><p id="quoi" aria-live="polite">Connexion…</p><span id="part"></span></div>
+    <dl id="aide">
+      <div><dt>Se déplacer</dt><dd data-t="87 65 83 68"></dd></div>
+      <div><dt>Viser, tirer</dt><dd>Clic droit, gauche</dd></div>
+      <div><dt>Recharger</dt><dd data-t="82"></dd></div>
+      <div><dt>S'accroupir</dt><dd data-t="67"></dd></div>
+      <div><dt>Bouclier</dt><dd data-t="81"></dd></div>
+      <div><dt>Potion</dt><dd data-t="70"></dd></div>
+      <div><dt>Grenade</dt><dd data-t="71"></dd></div>
+      <div><dt>Courir</dt><dd>Maj</dd></div>
+    </dl>
+  </div>
+</div>
+<script>if (location.hostname === 'localhost' && location.search.includes('relever')) { window.RELEVER = 1; window.FROID = +new URLSearchParams(location.search).get('froid') || 0;
+  if (location.search.includes('compter')) { const P = WebGL2RenderingContext.prototype; window.COMPTE = {}; for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value !== 'function') continue; COMPTE[k] = 0; P[k] = function (a, b, c, d2, e, f, g, h, i, j, l) { COMPTE[k]++; return d.value.apply(this, arguments); }; } }
+} else window.RELEVER = 0;</script>
+<script src="/jeu/gl.js"></script>
+<script src="/jeu/jeu.js"></script>
+<script>
+'use strict';
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"/jeu/jeu","experimentalVK":false,"fileSizes":{"/jeu/jeu.pck":94151728,"/jeu/jeu.wasm":1601069},"focusCanvas":true,"gdextensionLibs":["libeffekseer.threads.wasm","libterrain.web.release.wasm32.threads.wasm"],"godotPoolSize":4};
+const $ = (i) => document.getElementById(i);
+const canvas = $('canvas'), avance = { tele: 0, jeu: 0 };
+function montrer(k, t) {
+  $('barre').style.transform = `scaleX(${k})`;
+  $('part').textContent = Math.round(k * 100) + ' %';
+  $('rail').setAttribute('aria-valuenow', Math.round(k * 100));
+  if (t && $('quoi').textContent !== t) $('quoi').textContent = t;
+}
+function arret(html) { $('quoi').innerHTML = html; $('part').textContent = ''; $('aide').hidden = true; $('rail').hidden = true; }
+
+// Lettres gravees sur le clavier : touche physique (notation du moteur) -> lettre
+const fr = /^fr/i.test(navigator.language) ? { 81: 'A', 65: 'Q', 87: 'Z', 90: 'W', 59: 'M', 77: ',', 44: ';' } : {};
+window.clavier = { ...fr };
+function aide() { for (const e of document.querySelectorAll('[data-t]')) e.textContent = e.dataset.t.split(' ').map((k) => window.clavier[k] || String.fromCharCode(k)).join(' '); }
+aide();
+if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => {
+  const signes = { Semicolon: 59, Comma: 44, Period: 46, Slash: 47, Minus: 45, Equal: 61, BracketLeft: 91, BracketRight: 93, Backslash: 92, Quote: 39, Backquote: 96 };
+  for (const [c, l] of m) {
+    const k = /^Key[A-Z]$/.test(c) ? c.charCodeAt(3) : signes[c];
+    if (k) window.clavier[k] = l.toUpperCase();
+  }
+  aide();
+}).catch(() => {});
+
+// En jeu, les raccourcis du navigateur ne doivent pas fermer ou recharger la page
+addEventListener('keydown', (e) => { if (document.pointerLockElement && (e.ctrlKey || e.metaKey || e.altKey)) e.preventDefault(); }, true);
+addEventListener('beforeunload', (e) => { if (document.pointerLockElement) e.preventDefault(); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('fullscreenchange', () => {
+  if (!navigator.keyboard || !navigator.keyboard.lock) return;
+  if (document.fullscreenElement) navigator.keyboard.lock(['KeyW', 'KeyT', 'KeyN', 'Tab']).catch(() => {}); else navigator.keyboard.unlock();
+});
+
+// Onglet cache : le navigateur arrete les images. Un minuteur prend le relais, sinon le chargement
+// s'interrompt et une partie en ligne se fige pour tous les invites.
+const image = requestAnimationFrame.bind(window), annuler = cancelAnimationFrame.bind(window), relais = new Map();
+window.requestAnimationFrame = (f) => {
+  let n = 0;
+  const m = setTimeout(() => { annuler(n); relais.delete(n); f(performance.now()); }, 250);
+  n = image((t) => { clearTimeout(m); relais.delete(n); f(t); });
+  relais.set(n, m);
+  return n;
+};
+window.cancelAnimationFrame = (n) => { clearTimeout(relais.get(n)); relais.delete(n); annuler(n); };
+
+window.jeuAvance = (k) => { avance.jeu = k; montrer(.62 + .38 * k, 'Construction de la carte'); };
+window.jeuPret = () => { Shaders.doux = true; montrer(1, 'Prêt'); $('attente').classList.add('fini'); canvas.focus(); console.log('[SHADERS] ' + JSON.stringify(Shaders.etat)); };
+
+async function demarrer() {
+  const mobile = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  if (mobile) return arret('Le jeu demande un clavier et une souris. Ouvre cette page sur un ordinateur.');
+  const manque = Engine.getMissingFeatures({ threads: true });
+  if (manque.length) return arret('Ce navigateur ne peut pas lancer le jeu. Essaie avec Chrome, Edge ou Firefox à jour, ou <a href="/telecharger">télécharge la version Windows</a>.');
+  const attributs = { alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };
+  try {
+    const d = await (await fetch('/jeu/shaders.json')).json();
+    if (!Shaders.charger(canvas, attributs, d)) return arret('La carte graphique est indisponible. Active l\'accélération matérielle du navigateur, ou <a href="/telecharger">télécharge la version Windows</a>.');
+  } catch (e) { console.warn('Liste des shaders indisponible', e); }
+  const code = new URLSearchParams(location.search).get('code');
+  if (code && /^[A-Z0-9]{5}$/i.test(code)) CONFIG.args.push('--code=' + code.toUpperCase());
+  const plus = new URLSearchParams(location.search).get('args');
+  if (plus && location.hostname === 'localhost') CONFIG.args.push(...plus.split(','));
+  if (CONFIG.args.length) CONFIG.args.unshift('--');
+  CONFIG.canvas = canvas;
+  if (location.hostname === 'localhost' && RELEVER) { let n = 0; const dire = (...a) => { if (n++ < 500) fetch('http://localhost:8952/journal', { method: 'POST', body: (performance.now() / 1000).toFixed(1) + ' ' + a.join(' ') }); }; CONFIG.onPrint = CONFIG.onPrintError = dire; addEventListener('error', (e) => dire('JS ' + e.message)); canvas.addEventListener('webglcontextlost', () => dire('CONTEXTE PERDU')); }
+  const mo = (n) => Math.round(n / 1048576);
+  await new Engine(CONFIG).startGame({
+    onProgress(a, b) {
+      if (!b) return;
+      avance.tele = a / b;
+      montrer(.6 * a / b, a < b ? `Téléchargement : ${mo(a)} sur ${mo(b)} Mo` : 'Démarrage du moteur');
+    },
+  });
+}
+demarrer().catch((e) => { console.error(e); arret('Le jeu n\'a pas pu démarrer. Recharge la page, ou <a href="/telecharger">télécharge la version Windows</a>.'); });
+</script>
+</body>
+</html>

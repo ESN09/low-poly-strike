@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bismillah c'est les ténèbres</title>
-<meta name="description" content="Jeu de tir à la première personne pour Windows : 8 cartes sous la neige, 4 modes, jusqu'à 8 joueurs en ligne.">
+<meta name="description" content="Jeu de tir à la première personne dans ton navigateur : 8 cartes sous la neige, 4 modes, jusqu'à 8 joueurs en ligne.">
 <meta property="og:title" content="Bismillah c'est les ténèbres">
-<meta property="og:description" content="Jeu de tir pour Windows, seul ou jusqu'à 8 joueurs en ligne.">
+<meta property="og:description" content="Jeu de tir dans ton navigateur, seul ou jusqu'à 8 joueurs en ligne.">
 <style>
 :root { --nuit: #0d121c; --bord: #263246; --texte: #e8edf4; --doux: #aab6c6; --or: #edc26b; }
 * { box-sizing: border-box; }
@@ -32,6 +32,8 @@ figcaption { color: var(--doux); font-size: .95rem; padding-top: .4em; }
 ol { padding-left: 1.3em; max-width: 42em; }
 li { margin-bottom: .7em; }
 li::marker { color: var(--or); }
+.bloc { max-width: 42em; margin: 0 0 .8em; }
+.lien { color: var(--or); text-underline-offset: 3px; }
 table { border-collapse: collapse; width: 100%; max-width: 42em; }
 th, td { text-align: left; vertical-align: top; padding: .7em 1em .7em 0; border-top: 1px solid var(--bord); }
 th { font-weight: 600; width: 11em; }
@@ -45,8 +47,8 @@ td { color: var(--doux); }
   <div class="large">
     <h1>Bismillah c'est les ténèbres</h1>
     <p>Un jeu de tir dans une ville prise par l'hiver. Seul contre l'ordinateur, ou jusqu'à 8 joueurs en ligne.</p>
-    <a class="bouton" href="/telecharger">Télécharger pour Windows</a>
-    <span class="note">Gratuit, 133 Mo, Windows 64 bits. Aucune installation.</span>
+    <a class="bouton" href="/jouer">Jouer</a>
+    <span class="note">Gratuit, dans ton navigateur, sur un ordinateur avec une souris. La première fois, le jeu télécharge 60 Mo.</span>
   </div>
 </header>
 <main class="large">
@@ -66,17 +68,20 @@ td { color: var(--doux); }
 
   <h2>Pour jouer</h2>
   <ol>
-    <li>Télécharge le fichier, puis fais un clic droit dessus et choisis « Extraire tout ».</li>
-    <li>Ouvre le dossier et lance <b>Bismillah.exe</b>. Windows peut prévenir que l'éditeur est inconnu, car le jeu n'est pas signé.</li>
-    <li>Le premier démarrage prend une à deux minutes, le temps de préparer les images. Les suivants sont bien plus rapides.</li>
+    <li>Ouvre le jeu avec Chrome, Edge ou Firefox à jour. Le premier chargement peut prendre une à deux minutes, les suivants sont plus rapides.</li>
+    <li>Passe en plein écran dans les options : c'est plus confortable, et les raccourcis du navigateur ne gênent plus.</li>
+    <li>Échap met la partie en pause et rend la souris.</li>
   </ol>
 
   <h2>Avec des amis</h2>
   <ol>
     <li>Dans le jeu, ouvre « En ligne » et crée une salle.</li>
-    <li>Copie le lien et envoie-le à tes amis. Ils le collent dans le même écran.</li>
-    <li>Si le serveur dormait, la première connexion peut prendre une minute.</li>
+    <li>Copie le lien et envoie-le à tes amis. Il leur suffit de l'ouvrir pour te rejoindre.</li>
   </ol>
+
+  <h2>Version Windows</h2>
+  <p class="bloc">Plus belle et plus fluide, surtout avec une vraie carte graphique. Les deux versions jouent ensemble dans les mêmes salles.</p>
+  <p class="bloc"><a class="lien" href="/telecharger">Télécharger pour Windows</a> (133 Mo). Fais un clic droit sur le fichier, « Extraire tout », puis lance <b>Bismillah.exe</b>. Windows peut prévenir que l'éditeur est inconnu, car le jeu n'est pas signé.</p>
 </main>
 </body>
 </html>
