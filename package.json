@@ -1,1 +1,12 @@
-{"name":"low-poly-strike","version":"1.0.0","main":"server.js","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
+{
+  "name": "serveur-de-salles",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serveur de salles et de mise en relation, sans dépendance",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test_serveur.js"
+  },
+  "engines": { "node": ">=18" }
+}
