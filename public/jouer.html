@@ -56,7 +56,7 @@ a:focus-visible { outline: 3px solid #9fd4ff; outline-offset: 3px; }
 <script src="/jeu/jeu.js"></script>
 <script>
 'use strict';
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"/jeu/jeu","experimentalVK":false,"fileSizes":{"/jeu/jeu.pck":94151728,"/jeu/jeu.wasm":1601069},"focusCanvas":true,"gdextensionLibs":["libeffekseer.threads.wasm","libterrain.web.release.wasm32.threads.wasm"],"godotPoolSize":4};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"/jeu/jeu","experimentalVK":false,"fileSizes":{"/jeu/jeu.pck":94152576,"/jeu/jeu.wasm":1601069},"focusCanvas":true,"gdextensionLibs":["libeffekseer.threads.wasm","libterrain.web.release.wasm32.threads.wasm"],"godotPoolSize":4};
 const $ = (i) => document.getElementById(i);
 const canvas = $('canvas'), avance = { tele: 0, jeu: 0 };
 function montrer(k, t) {
@@ -92,15 +92,28 @@ addEventListener('fullscreenchange', () => {
 
 // Onglet cache : le navigateur arrete les images. Un minuteur prend le relais, sinon le chargement
 // s'interrompt et une partie en ligne se fige pour tous les invites.
+// Les minuteurs de la page y sont limites a un par seconde : le rythme vient donc d'un fil separe.
+// On ne se fie pas a document.hidden (une fenetre recouverte peut se dire visible) : sans image depuis
+// 8 battements, l'onglet est considere comme cache, et le jeu calcule sans dessiner.
 const image = requestAnimationFrame.bind(window), annuler = cancelAnimationFrame.bind(window), relais = new Map();
+let cache = false, muets = 0, dernier = 0;
+const cacher = (c) => { if (c !== cache) { cache = c; if (window.jeuVisible) jeuVisible(!c); } };
 window.requestAnimationFrame = (f) => {
-  let n = 0;
-  const m = setTimeout(() => { annuler(n); relais.delete(n); f(performance.now()); }, 250);
-  n = image((t) => { clearTimeout(m); relais.delete(n); f(t); });
-  relais.set(n, m);
+  const n = image((t) => { relais.delete(n); muets = 0; cacher(false); f(t); });
+  relais.set(n, f);
   return n;
 };
-window.cancelAnimationFrame = (n) => { clearTimeout(relais.get(n)); relais.delete(n); annuler(n); };
+window.cancelAnimationFrame = (n) => { relais.delete(n); annuler(n); };
+try {
+  new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33);'], { type: 'text/javascript' }))).onmessage = () => {
+    const m = performance.now();
+    if (m - dernier < 20) return;               // messages accumules pendant un calcul long
+    dernier = m;
+    if (!relais.size || ++muets < 8) return;
+    cacher(true);
+    for (const [n, f] of [...relais]) { annuler(n); relais.delete(n); f(m); }
+  };
+} catch (e) { console.warn('horloge de secours absente', e); }
 
 window.jeuAvance = (k) => { avance.jeu = k; montrer(.62 + .38 * k, 'Construction de la carte'); };
 window.jeuPret = () => { Shaders.doux = true; montrer(1, 'Prêt'); $('attente').classList.add('fini'); canvas.focus(); console.log('[SHADERS] ' + JSON.stringify(Shaders.etat)); };
